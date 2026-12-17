@@ -17,7 +17,7 @@ Bảng thuật ngữ rủi ro tín dụng và mô hình hóa dùng trong dự á
 | EL (Expected Loss) | Tổn thất kỳ vọng trong một khoảng thời gian | $\mathrm{EL} = \mathrm{PD} \cdot \mathrm{LGD} \cdot \mathrm{EAD}$ |
 | ECL (Expected Credit Loss) | Dự phòng tổn thất tín dụng kỳ vọng theo hướng IFRS 9 | 12 tháng: $p\,\mathrm{LGD}\,\mathrm{EAD}\,(1+\mathrm{EIR})^{-\tau/12}$; lifetime theo hazard tháng và chiết khấu |
 | IFRS 9 | Chuẩn mực kế toán về phân loại/đo lường tổn thất tín dụng kỳ vọng | Dự án chỉ mô phỏng rút gọn: staging, 12-month/lifetime ECL, không có forward-looking đầy đủ |
-| Stage 1 / 2 / 3 | Ba giai đoạn IFRS 9 theo mức tăng rủi ro tín dụng | Stage 1: 12 tháng ECL; Stage 2 (SICR): lifetime ECL; Stage 3 (default/DPD > 90): lifetime ECL |
+| Stage 1 / 2 / 3 | Ba giai đoạn IFRS 9 theo mức tăng rủi ro tín dụng | Stage 1: 12 tháng ECL; Stage 2 (SICR): lifetime ECL; Stage 3 (default/DPD > 90): $\mathrm{PD}=100\%$ ($\mathrm{LGD}\cdot\mathrm{EAD}$) |
 | SICR (Significant Increase in Credit Risk) | Sự gia tăng đáng kể rủi ro tín dụng kể từ khi cấp khoản vay | Trong dự án: PD tăng tuyệt đối ≥ 0.05 hoặc tỷ lệ ≥ 2.0, hoặc DPD > 30 → Stage 2 (giả định minh họa) |
 | DPD (Days Past Due) | Số ngày quá hạn trả nợ | DPD > 30 thường gắn với SICR; DPD > 90 thường gắn với default; dự án dùng ngưỡng 30/90 trong staging |
 | Forward-looking | Yếu tố dự báo tương lai (vĩ mô, chu kỳ) đưa vào ECL/PD | Dự án **chưa** có kịch bản vĩ mô thật; stress odds multiplier chỉ là minh họa giả định |

@@ -487,8 +487,9 @@ def run_analysis(settings: Settings | None = None, cfg: RunConfig | None = None,
     fair_overall = {"reference_group": {k: v.get("reference_group") for k, v in fairness_di.items()},
                     "min_approval_rate_ratio": min(ratios) if ratios else float("nan"),
                     "flagged_groups": sorted({g for v in fairness_di.values() for g in (v.get("flagged_groups") or [])})}
-    card = model_card(entry, intended_use="Educational credit-risk analytics, model benchmarking, scorecard and ECL "
-                      "simulation on Home Credit style data. Not for real lending decisions without independent validation and governance approval.",
+    card = model_card(entry, intended_use="Retail credit risk analytics, model benchmarking, scorecard evaluation and "
+                      "assumption-based ECL simulation on Home Credit style data. Not for production lending decisions "
+                      "without independent validation and governance approval.",
                       limitations=limitations, fairness=fair_overall,
                       calibration={k: entry.get("metrics", {}).get(k) for k in ("brier", "ece", "cal_intercept", "cal_slope")})
     (reports / "model_card.md").write_text(card, encoding="utf-8")

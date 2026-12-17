@@ -1,55 +1,76 @@
 # Credit Risk Intelligence Platform (CRIP)
 
-Train and compare nine retail credit models, inspect a scorecard and explore how a change in default probability affects expected loss. The CLI, FastAPI service and React dashboard share a local model registry.
+An end-to-end retail credit risk modelling and decisioning platform built on the 8-table Home Credit Default Risk schema. CRIP unifies point-in-time multi-table feature engineering, optimal monotonic WoE scorecards, a 9-model calibrated benchmark, statistical validation, IFRS 9 / Basel IRB loss simulation, SHAP explainability, model governance, a FastAPI scoring service, and a 14-page React/TypeScript analytics dashboard.
 
-> **For education and research only.** Synthetic results demonstrate the software. They provide no evidence of performance on real borrowers. The risk engine uses illustrative assumptions for loss severity, exposure, staging and capital. Do not use these estimates for lending or regulatory reporting.
+> **Scope & modelling boundary:** Probability of Default (PD) is estimated from data. Loss severity (LGD), exposure conversion (CCF), discounting (EIR), IFRS 9 staging rules, Basel risk weights, and credit policy thresholds are configurable simulation assumptions (`crip.config.Assumptions`). Not intended for live lending or regulatory reporting without independent validation and governance approval.
 
-[Setup](#quickstart-windows-powershell) · [API](#rest-api) · [Mathematics](#model-and-risk-equations) · [Vietnamese guides](#documentation-index)
+[Quickstart](#quickstart) · [Dataset Setup](#home-credit-dataset-setup) · [CLI & API](#cli-python--m-crip-command) · [Mathematics](#model-and-risk-equations) · [Architecture](docs/ARCHITECTURE.md)
 
-## Home Credit Default Risk
+---
 
-If you download the [Kaggle mirror](https://www.kaggle.com/datasets/megancrenshaw/home-credit-default-risk) of the [competition dataset](https://www.kaggle.com/competitions/home-credit-default-risk/data) into `data/raw/`, see [source manifest](data/raw/source.json) for row counts and checksums. The loader accepts CSV and gzip-compressed CSV (uncompressed files take precedence). When **all eight** tables are present in `data/raw/`, `--data-source auto` selects real data; otherwise it falls back to the local synthetic generator. Run `python -m crip audit --data-source real` to require the real dataset. The full tables require substantial RAM; use `--max-rows` or `scripts/prepare_homecredit.py` for a smaller local sample.
+## Key Capabilities
 
-## Quickstart (Windows PowerShell)
+- **Multi-table Point-in-Time (PIT) Data Pipeline (`crip.data`):** Automated schema/integrity/sentinel audit across 8 relational tables (`application`, `bureau`, `bureau_balance`, `previous_application`, `POS_CASH_balance`, `credit_card_balance`, `installments_payments`), strict PIT filtering (`MONTHS_BALANCE <= 0`, future installment payment masking), and cached per-customer Parquet feature store (`agg_<fingerprint>_pit*.parquet`).
+- **Monotonic Optimal Binning & WoE Scorecard (`crip.features`, `crip.models.woe_model`):** Dynamic-programming IV-maximising binner with tie-safe midpoint boundaries, Spearman-guided monotonic enforcement, greedy WoE correlation pruning, sign-consistent positive-coefficient enforcement ($\beta_j \ge 0$), human-readable cutpoint intervals, and PDO points-to-score scaling with adverse reason codes.
+- **9-Model Calibrated Benchmark (`crip.models.zoo`, `crip.pipelines.train`):** Uniform stratified train/calibration/validation/test protocol across `dummy`, `logreg`, `woe_logreg`, `tree`, `rf`, `gbdt`, `xgboost`, `lightgbm`, and `catboost` — preserving native `NaN` handling for gradient-boosted trees, Optuna TPE hyperparameter tuning on train CV only, and post-hoc Platt (`sigmoid`) / `isotonic` calibration.
+- **Statistical Validation, Monitoring & Fairness (`crip.evaluation`, `crip.explain`):** Fast DeLong ROC comparison, paired bootstrap CIs, McNemar test, Wilson intervals, Benjamini–Hochberg FDR screening, VIF collinearity filtering, PSI/CSI drift tracking, hold-out vintage backtesting, four-fifths disparate-impact diagnostics, and cached batch SHAP + calibrated PDP.
+- **IFRS 9 ECL, Basel RWA & Policy Engine (`crip.risk.engine`):** Stage 1 (12-month ECL), Stage 2 (SICR lifetime ECL via monthly constant hazard), Stage 3 (defaulted, $\mathrm{PD}=100\% \Rightarrow \mathrm{LGD}\cdot\mathrm{EAD}$), PD/LGD portfolio stress testing, Standardised & Basel IRB retail-other RWA, and rule-based `APPROVE / REFER / DECLINE` policy engine.
+- **Production-style Governance, Serving & UI (`crip.governance`, `crip.service`, `dashboard/`):** Local atomic model registry with SHA-256 artifact checksums, append-only `audit_log.jsonl`, optional MLflow mirroring, auto-reloading FastAPI service with `409 Conflict` staleness guards, 14-page React 19 + TypeScript + Plotly + KaTeX dashboard, multi-stage `Dockerfile`, GitHub Actions CI, and 87 automated `pytest` tests.
 
-Run these commands from the repository root. The explicit data source keeps this example synthetic even when local CSVs are present.
+---
+
+## Quickstart
+
+CRIP runs out of the box with a deterministic schema-faithful synthetic generator (zero external credentials required) and switches seamlessly to real Home Credit data when present.
 
 ```powershell
-cd C:\credit-risk-platform
+git clone https://github.com/tranviettien01072005-dotcom/credit-risk-platform.git
+cd credit-risk-platform
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -U pip
 pip install -e ".[dev]"          # add ",mlops" for optional MLflow/Evidently extras
-# If dependencies are already installed in .venv: pip install -e . --no-deps
 
 $env:CRIP_DATA_SOURCE = "synthetic"
-python -m crip audit                         # data audit + data card
-python -m crip train                         # benchmark (synthetic by default)
-python -m crip analyze --shap-sample 500     # XAI, fairness, scorecard, risk, model card
-python -m crip monitor                       # PSI/CSI + drift/backtest
-python -m crip status                        # dataset + registry summary
-
+python -m crip audit                         # data quality audit + data card
+python -m crip train --no-tune               # 9-model benchmark (default: sigmoid calibration)
+python -m crip analyze --shap-sample 300     # screening, ablation, XAI, fairness, scorecard, ECL, model card
+python -m crip monitor                       # PSI/CSI + hold-out vintage backtest
+python -m crip status                        # dataset + model registry summary
 ```
 
-Build the dashboard once with Node.js and npm. For API access alone, skip the build and run the final command.
+Build and launch the web dashboard + REST API:
 
 ```powershell
 cd dashboard
 npm ci
-npm run build          # runs tsc --noEmit && vite build -> dashboard/dist
+npm run build          # tsc --noEmit && vite build -> dashboard/dist
 cd ..
-python -m crip serve   # API serves dashboard/dist at http://127.0.0.1:8000/app/
+python -m crip serve   # serves API at :8000 and dashboard at http://127.0.0.1:8000/app/
 ```
 
-Open `http://127.0.0.1:8000/docs` for the interactive API docs. Copy `.env.example` to `.env` if you want to change defaults via `CRIP_*` environment variables.
+Open `http://127.0.0.1:8000/docs` for OpenAPI/Swagger documentation. Copy `.env.example` to `.env` to override defaults via `CRIP_*` environment variables.
 
-## Real CSV usage
+---
 
-Real CSVs are ignored by git and not bundled in source distributions. Download the Home Credit Default Risk CSVs from Kaggle into `data/raw/` yourself (accept Kaggle's terms). Place all eight files directly in `data/raw/`:
+## Home Credit Dataset Setup
 
-`application_train.csv`, `application_test.csv`, `bureau.csv`, `bureau_balance.csv`, `previous_application.csv`, `POS_CASH_balance.csv`, `credit_card_balance.csv`, `installments_payments.csv`
+Raw Kaggle CSVs are excluded from Git (`.gitignore`) due to size (>700 MB compressed) and Kaggle dataset terms. Use the included automated downloader to fetch, extract, and verify all 8 tables against [data/raw/source.json](data/raw/source.json) in one command:
 
-Then run, for example:
+```powershell
+pip install kaggle
+# Place your Kaggle API token at ~/.kaggle/kaggle.json (https://www.kaggle.com/settings)
+python scripts/download_homecredit.py
+```
+
+If you already downloaded the Kaggle archive locally:
+
+```powershell
+python scripts/download_homecredit.py --zip path/to/home-credit.zip
+python scripts/download_homecredit.py --verify-only   # check CRC32 integrity
+```
+
+Run the pipeline on real Home Credit data (or create a fast 8,000-row reproducible local subset via `scripts/prepare_homecredit.py`):
 
 ```powershell
 python -m crip audit --data-source real
@@ -57,15 +78,14 @@ python -m crip train --data-source real --max-rows 50000
 python -m crip analyze --data-source real --max-rows 50000
 ```
 
-- `--data-source auto` (default): uses real CSVs if **all eight** are present; otherwise falls back to synthetic and records the source and `synthetic` flag.
-- `--data-source real`: requires all eight CSVs; missing files raise a clear error naming the expected path.
-- `--data-source synthetic`: always uses the local generator.
-- `--synthetic-rows` / `CRIP_SYNTHETIC_ROWS` (default 6000) and `CRIP_SYNTHETIC_TEST_ROWS` (default 1500) control synthetic size.
-- `--max-rows` / `CRIP_MAX_ROWS` subsamples `application_train` (seeded) and keeps only related child rows for the sampled customers.
+- `--data-source auto` (default): selects real CSV/CSV.gz when **all eight** tables exist in `data/raw/`; otherwise falls back to synthetic and tags every artifact/response accordingly.
+- `--data-source real`: requires all eight tables; raises a clear error if any file is missing.
+- `--data-source synthetic`: uses the deterministic local generator (`--synthetic-rows`, default `6000`).
+- `--max-rows` / `CRIP_MAX_ROWS`: seeded customer subsample of `application_train` while streaming and retaining only matching child-table histories.
 
-Use the same source, seed and row limits when serving a model that looks up local history.
+> The real Home Credit dataset contains no application date column, so out-of-time splitting and vintage backtesting are unavailable on real data; the synthetic generator provides `APP_MONTH` solely to exercise those code paths.
 
-The real Home Credit data has no application date, so out-of-time splitting/vintage backtesting is unavailable there; only the synthetic generator provides `APP_MONTH` for demonstrating those paths.
+---
 
 ## CLI (`python -m crip <command>`)
 
@@ -74,38 +94,36 @@ Common flags on every command: `--seed`, `--data-source auto|real|synthetic`, `-
 | Command | Purpose | Key options |
 |---|---|---|
 | `make-data` | Generate/cache the synthetic dataset | common flags |
-| `audit` | Data-quality audit; writes `data_audit.*`, `data_card.md`, `dataset_info.json` | common flags |
-| `train` | Tune, fit, evaluate, register models and pick champion | `--name`, `--models` comma list, `--tune/--no-tune`, `--trials`, `--timeout`, `--calibration none\|sigmoid\|isotonic`, `--imbalance none\|balanced` |
-| `analyze` | Selection/ablation, SHAP/PDP, fairness, calibration, scorecard, risk report, model card | `--calibration`, `--imbalance`, `--shap-sample` (default 500) |
-| `monitor` | PSI/CSI, drift and backtest report for champion | common flags |
-| `batch-predict` | Score a CSV of application rows | `--input`, `--output`, `--model`, `--top-k` (default 3) |
-| `serve` | Start FastAPI API (and built dashboard) | `--host` (default 127.0.0.1), `--port` (default 8000) |
-| `status` | Print dataset info and registry table | common flags |
+| `audit` | Data-quality & PIT audit; writes `data_audit.*`, `data_card.md`, `dataset_info.json` | common flags |
+| `train` | Tune, fit, calibrate, evaluate, register models and select champion | `--name`, `--models`, `--tune/--no-tune`, `--trials`, `--timeout`, `--calibration none\|sigmoid\|isotonic` (default `sigmoid`), `--imbalance none\|balanced` |
+| `analyze` | Screening, ablation, SHAP/PDP, fairness, calibration, scorecard, ECL/RWA risk report, model card, dashboard payload | `--calibration`, `--imbalance`, `--shap-sample` (default `500`) |
+| `monitor` | Score PSI, feature CSI, drift and hold-out vintage backtest | common flags |
+| `batch-predict` | Score a CSV of application rows | `--input`, `--output`, `--model`, `--top-k` (default `3`) |
+| `serve` | Start FastAPI service (and built React dashboard at `/app/`) | `--host` (default `127.0.0.1`), `--port` (default `8000`) |
+| `status` | Print dataset fingerprint and model registry table | common flags |
+
+---
 
 ## REST API
 
-If no champion is registered, scoring endpoints return `503`; report endpoints return `404` with a hint to run `python -m crip train` / `monitor` / `analyze` first.
+If no champion is registered, scoring endpoints return `503`; missing report endpoints return `404`; stale reports or dataset fingerprint mismatches return `409`.
 
 | Method & path | Description |
 |---|---|
-| `GET /health` | Service liveness, dataset/model availability summary |
-| `GET /model/info` | Champion metadata, feature count, scorecard settings, calibrated flag |
-| `POST /score` | Score one application (`{"application": {...}, "top_k_reasons": 3}` or a raw application dict); returns PD, score, grade, decision, threshold and reason codes (use `POST /ecl` for ECL simulation) |
-| `POST /score/batch` | Score `{"applications": [...]}` |
-| `POST /ecl` | Assumption-based ECL/IFRS 9 staging for one exposure (`pd`, drawn, optional undrawn, contract type, etc.) |
-| `POST /policy` | Apply illustrative credit policy (`pd`, `score`, optional `dti`, `lti`) |
-| `GET /governance/models` | Registry entries and champion/challenger roles |
-| `GET /benchmark/summary` | Benchmark results (from reports) |
-| `GET /monitoring/summary` | Monitoring report (from reports) |
-| `GET /dashboard/summary` | Aggregated dashboard payload (from reports/dashboard data) |
+| `GET /health` | Service liveness, active champion, and data source status |
+| `GET /model/info` | Champion metadata, feature count, scorecard config, calibrated flag |
+| `POST /score` | Score one application (`{"application": {...}, "top_k_reasons": 3}` or raw dict); returns PD, score, grade, decision, threshold, and reason codes |
+| `POST /score/batch` | Vectorized batch scoring (`{"applications": [...]}` — 1 to 500 rows) with cached SHAP reason codes |
+| `POST /ecl` | Assumption-based ECL / IFRS 9 staging for one exposure (`pd`, `drawn`, `undrawn`, `contract_type`, `pd_origination`, `days_past_due`, `default_flag`) |
+| `POST /policy` | Apply configurable credit policy rules (`pd`, `score`, `dti`, `lti`) |
+| `GET /governance/models` | Registered model versions, metrics, and champion/challenger roles |
+| `GET /benchmark/summary` | Model benchmark comparison payload |
+| `GET /monitoring/summary` | PSI/CSI drift and vintage monitoring payload |
+| `GET /dashboard/summary` | Consolidated payload powering all 14 dashboard pages |
 
-### Scoring example
+### Example Request
 
-Supply a positive `AMT_CREDIT`. For batch requests, send 1–500 applications. The optional `top_k_reasons` accepts integers from 0 to 20. Invalid requests return HTTP 422.
-
-With the server running, send an application from a second PowerShell session.
-
-~~~powershell
+```powershell
 $body = @{
     application = @{
         AMT_INCOME_TOTAL = 180000
@@ -117,32 +135,34 @@ $body = @{
     top_k_reasons = 3
 } | ConvertTo-Json
 Invoke-RestMethod -Uri http://127.0.0.1:8000/score -Method Post -ContentType application/json -Body $body
-~~~
+```
 
-This partial application illustrates missing history. Include `SK_ID_CURR` to look up relational features in the matching local dataset. Check the `history_available` flag before comparing a score with batch results. The identifier is excluded from model inputs.
+Include `SK_ID_CURR` to look up cached relational aggregates (`agg_<fingerprint>_pit*.parquet`); client-supplied aggregate prefixes (`bureau_*`, `inst_*`, etc.) are stripped to prevent feature spoofing.
 
-## Model and risk equations
+---
 
-### Evidence and score scaling
+## Model and Risk Equations
 
-For bin $b$, let $B_b$ and $G_b$ count events and non-events. Replace zero counts with $0.5$ before computing class totals $B$ and $G$. Positive weight of evidence indicates elevated risk. An unseen bin contributes zero evidence.
+### Weight of Evidence & Score Scaling
+
+For bin $b$, let $B_b$ and $G_b$ count events and non-events (zero counts replaced by $0.5$ before normalising totals $B$ and $G$). Positive WoE indicates elevated risk; unseen bins contribute $0$:
 
 $$
 w_b=\ln\frac{B_b/B}{G_b/G},
 \qquad \mathrm{IV}=\sum_b\left(\frac{B_b}{B}-\frac{G_b}{G}\right)w_b
 $$
 
-Let $p$ denote predicted event probability. The default score is 600 at good-to-bad odds of 50 to 1. Doubling the odds adds 20 points.
+With default scaling $S_0 = 600$ at $o_0 = 50:1$ good-to-bad odds and $\mathrm{PDO} = 20$:
 
 $$
 F=\frac{20}{\ln 2},\qquad O=600-F\ln 50,\qquad S=O+F\ln\frac{1-p}{p}
 $$
 
-For an uncalibrated WoE logistic model, the base points are $O-F\beta_0$ and each feature contributes $-F\beta_j w_{jb}$. A separate calibration step can change the final probability and its corresponding score.
+For an uncalibrated WoE logistic scorecard, base points are $O-F\beta_0$ and each feature contributes $-F\beta_j w_{jb}$.
 
-### Exposure and loss
+### Exposure, IFRS 9 ECL & Approval Threshold
 
-The simulator treats $p$ as a one-year default probability. Home Credit's payment-difficulty target does not establish this horizon. Let $D$ be drawn exposure, $U$ undrawn exposure, and $r$ the annual effective interest rate.
+Let $D$ be drawn exposure, $U$ undrawn commitment, $r$ annual effective interest rate, and default timing $\tau = 6$ months:
 
 $$
 \mathrm{EAD}=D+\mathrm{CCF}\,U,\qquad
@@ -150,80 +170,42 @@ $$
 \mathrm{ECL}_{12}=\frac{\mathrm{EL}}{(1+r)^{\tau/12}}
 $$
 
-The default loss timing is $\tau=6$ months. For a remaining term of $T$ years with constant monthly hazard, severity and exposure, lifetime loss is
+For remaining term $T$ years with constant monthly hazard $h = 1 - (1 - p)^{1/12}$:
 
 $$
-h=1-(1-p)^{1/12},\qquad
 \mathrm{ECL}_{\mathrm{life}}=\mathrm{LGD}\,\mathrm{EAD}
-\sum_{t=1}^{12T}\frac{(1-h)^{t-1}h}{(1+r)^{t/12}}.
+\sum_{t=1}^{12T}\frac{(1-h)^{t-1}h}{(1+r)^{t/12}}
 $$
 
-Stage 1 uses 12-month loss. Stage 2 uses lifetime loss. Stage 3 (credit-impaired / defaulted) uses $\mathrm{PD}=1$ ($\mathrm{LGD}\cdot\mathrm{EAD}$). See the [risk engine](src/crip/risk/engine.py) for the illustrative staging, risk weights and policy rules.
+- **Stage 1:** $\mathrm{ECL}_{12}$ · **Stage 2 (SICR):** $\mathrm{ECL}_{\mathrm{life}}$ · **Stage 3 (Defaulted, $\mathrm{PD}=1$):** $\mathrm{LGD}\cdot\mathrm{EAD}$.
+- **Approval threshold:** $\pi(p,t)=\mathbf{1}\{p<t\}\,\mathrm{EAD}\left[(1-p)m-p\,\mathrm{LGD}\right]$ with default net margin $m = 0.22 - 0.03 = 0.19$.
 
-### Approval threshold
+---
 
-For a candidate threshold $t$ and net margin $m$, the expected contribution per application is
+## Validation Protocol & Leakage Controls
 
-$$
-\pi(p,t)=\mathbf{1}\{p<t\}\,\mathrm{EAD}\left[(1-p)m-p\,\mathrm{LGD}\right].
-$$
+1. **Split before fitting:** Stratified hold-out test (20%), then stratified validation (20% of remainder → 64/16/20); Optuna CV (`StratifiedKFold`) runs strictly inside train.
+2. **Leakage & PIT guards:** `TARGET`, `SK_ID_CURR`, `APP_MONTH` never enter `X`; strict PIT filtering drops `MONTHS_BALANCE > 0`, `DAYS_CREDIT > 0`, `DAYS_DECISION > 0`, `DAYS_INSTALMENT > 0` and masks `DAYS_ENTRY_PAYMENT > 0` to `NaN`; all binners/WoE encoders/imputers/scalers fit on train only; calibration reserves a stratified 20% subset of train; monitoring vintage backtesting evaluates strictly on hold-out test rows.
+3. **Model selection:** Champion is chosen by validation ROC-AUC (tie-break: validation expected profit); hold-out test metrics are reported for unbiased confirmation only.
+4. **Automated test suite:** `pytest -q` executes 87 unit and integration tests covering data audit, PIT masking, tie-safe optimal binning, WoE positive-coefficient enforcement, VIF exact-collinearity handling, DeLong/McNemar/BH-FDR/Wilson statistics, IFRS 9 Stage 1/2/3 & Basel IRB formulas, leakage guards, all 9 models, registry integrity, and FastAPI endpoints.
 
-The default margin is $0.22-0.03=0.19$. This benchmark threshold and the simulator's score and affordability rules serve different purposes.
+---
 
-## Validation protocol
+## Analysis Notebooks & Documentation
 
-1. **Split before fitting**: `train_test_split` stratified hold-out test (20%), then stratified validation (20% of the remainder); all tuning CV (`StratifiedKFold`, 5 folds) runs inside train only. Test is touched only for final evaluation.
-2. **Leakage guards**: `TARGET`, `SK_ID_CURR`, `APP_MONTH` never enter `X`; monthly snapshot aggregates are filtered to `MONTHS_BALANCE <= 0` and dated histories (`DAYS_CREDIT`, `DAYS_DECISION`, `DAYS_INSTALMENT`, `DAYS_ENTRY_PAYMENT`) are point-in-time filtered when `CRIP_PIT_STRICT=true` (default); binning/WoE/imputation/scaling are fit on train only and applied statelessly; selection uses training and validation data; validation selects the threshold; vintage backtest in `monitor` evaluates on the hold-out test split only. Calibration defaults to `sigmoid` (reserving a stratified 20% of the training partition before tuning). The dummy baseline remains uncalibrated.
-3. **Model selection**: champion is the registered model with the highest validation ROC-AUC (tie-break: validation expected profit). The hold-out test metrics are reported alongside but do not drive selection.
-4. **Statistical comparison**: bootstrap 95% CIs, paired bootstrap for AUC differences, DeLong test, McNemar at operating thresholds, Wilson intervals; screening p-values use Benjamini-Hochberg FDR.
-5. **Calibration**: Brier, log-loss, ECE (10 quantile bins), calibration intercept/slope, calibration-in-the-large; optional sigmoid/isotonic calibration fit on the reserved training subset.
-6. **Stability & fairness**: PSI/CSI on train vs test scores/features, KS drift, stress scenario odds multipliers; fairness diagnostics by `CODE_GENDER` and age band, four-fifths disparate-impact screen.
-7. **Tests**: pytest suite covers data/audit, sentinels, aggregation, PIT filtering, binning/WoE hand checks, statistical tests, evaluation/risk formulas, leakage guards, all 9 models, and API/service integration.
+Reproducible analysis notebooks in [notebooks/](notebooks/) walk through each stage (`01_data_quality_eda.ipynb` through `06_xai_risk_governance.ipynb`). Regenerate and execute all six via:
 
-## Results
+```powershell
+python scripts/build_notebooks.py --execute
+```
 
-**No result numbers are hard-coded in these docs.** After running the CLI, read the auto-generated outputs in `reports/` (generated locally). Key files:
+### Documentation
 
-- Data: `data_audit.md`, `data_card.md`, `dataset_info.json`
-- Benchmark & selection: `benchmark.md`, `benchmark.json`, `ablation.md`, `feature_selection.md`, `champion_deciles.csv`, `champion_gains.csv`, `champion_strategy.csv`, `champion_stress.csv`
-- Calibration & monitoring: `calibration.md`, `monitoring.md`
-- Explainability & fairness: `xai_report.md`, `xai_global.csv`, `xai_pdp.csv`, `xai_local.json`, `fairness.md`, `fairness_*.csv`
-- Scorecard & risk: `scorecard.md`, `scorecard.csv`, `portfolio_risk.md`
-- Governance: `model_card.md` (also copied to `docs/MODEL_CARD.md`), `dashboard_data.json`, `analysis_summary.json`
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — module map, data flow, mathematical specifications, risk engine, XAI, and MLOps details.
+- [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md) — 8-table schema, keys, sentinels, engineered ratios, aggregates, and PIT rules.
+- [`docs/GLOSSARY_VI.md`](docs/GLOSSARY_VI.md) — Vietnamese credit-risk and modelling glossary with formulas.
+- [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) — auto-generated champion model card template from a sample run.
 
-`docs/MODEL_CARD.md` in this checkout is a sample auto-generated card from a synthetic run — treat it as an example format, not a validated result.
+## License
 
-## Limitations and ethics (summary)
-
-- The quickstart uses synthetic data; synthetic data has generator artefacts and is not evidence of real-world performance.
-- No app date / OOT validation on real Home Credit data; no real macro forward-looking scenarios.
-- IFRS 9 staging, LGD/CCF/EIR assumptions, RWA formulas and credit policy thresholds are **illustrative and assumption-based**, not compliant IFRS 9 or Basel implementations.
-- Fairness diagnostics cover only gender and age bands and are screening signals, not proof of fairness; SHAP/permutation explanations are not causal.
-- Upstream repository had no license; this is a clean-room implementation with no copied upstream code or numbers.
-- Not for real lending, pricing, provisioning or regulatory reporting without independent validation, governance approval and legal review.
-
-See the [Vietnamese glossary](docs/GLOSSARY_VI.md) for definitions and the [architecture guide](docs/ARCHITECTURE.md) for implementation details.
-
-## Reproducibility
-
-- Default seed `42`; synthetic generator, splits, CV shuffling, Optuna sampler, bootstrap and SHAP sampling are seeded.
-- Dataset cache key: `data/processed/dataset_{rows}_{test_rows}_{seed}/` with a `COMPLETE` marker.
-- Data fingerprint (`sha256[:16]`) is recorded in `dataset_info.json` and model registry entries.
-- `.env.example` documents all `CRIP_*` settings (`CRIP_SEED`, `CRIP_DATA_SOURCE`, `CRIP_PIT_STRICT`, `CRIP_N_SPLITS`, `CRIP_OPTUNA_TRIALS`, `CRIP_OPTUNA_TIMEOUT`, etc.).
-- `Dockerfile` (multi-stage Node build + Python 3.12 slim runtime, non-root user) and `.github/workflows/ci.yml` (pytest + small synthetic smoke pipeline + dashboard build) exist in the repository.
-- Optional MLflow logging is available when `mlflow` is installed (`.[mlops]`); no MLflow server is required.
-
-## Documentation index
-
-- [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md) — 8 tables, keys, sentinels, engineered features, aggregates, PIT notes.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — modules, data flow, math, validation, risk engine, XAI, MLOps, tests.
-- [`docs/INTERVIEW_QUESTIONS.md`](docs/INTERVIEW_QUESTIONS.md) — ~40 interview Q&A by project stage, including audit-based traps.
-- [`docs/GLOSSARY_VI.md`](docs/GLOSSARY_VI.md) — Vietnamese glossary of credit-risk and modeling terms with formulas.
-- `docs/MODEL_CARD.md` — auto-generated champion model card (example run).
-- [Banking and risk concepts](docs/research/knowledge_banking_vi.md) and [modeling notes](docs/research/knowledge_modeling_vi.md) · Vietnamese study guides with source references.
-
-## Jupyter labs
-
-Open the numbered notebooks in [notebooks](notebooks/) in order. Each includes its own synthetic setup, interpretation and checks. The last two cover validation and risk scenarios.
-
-After installing development dependencies, run `python scripts/build_notebooks.py --execute` from the repository root to regenerate all six with outputs. Edit the generator to keep changes across rebuilds. The labs store temporary data in `notebooks/.nb_work/`.
+MIT — see [LICENSE](LICENSE).

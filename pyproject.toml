@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Retail credit risk modelling platform: data quality, WoE scorecard, ML benchmarking, validation, IFRS 9 style ECL simulation, XAI, governance and monitoring."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Proprietary (personal study project)" }
+license = { text = "MIT" }
 dependencies = [
   "numpy>=2.0",
   "pandas>=2.2",

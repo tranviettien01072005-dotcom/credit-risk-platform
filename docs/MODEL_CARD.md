@@ -6,7 +6,7 @@
 - Seed: 42
 
 ## Intended use
-Educational credit-risk analytics, model benchmarking, scorecard and ECL simulation on Home Credit style data. Not for real lending decisions without independent validation and governance approval.
+Retail credit risk analytics, model benchmarking, scorecard evaluation and assumption-based ECL simulation on Home Credit style data. Not for production lending decisions without independent validation and governance approval.
 
 ## Model details
 - Type: rf

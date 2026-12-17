@@ -1,4 +1,4 @@
-"""Tạo 6 notebook học tập (tiếng Việt) cho Credit Risk Intelligence Platform.
+"""Sinh 6 notebook phân tích tái lập (tiếng Việt) cho Credit Risk Intelligence Platform.
 
 Chạy:  python scripts/build_notebooks.py
 Sau đó thực thi: python scripts/build_notebooks.py --execute
@@ -220,15 +220,6 @@ $$WoE = \\ln\\frac{20/1000}{80/9000} = \\ln\\frac{0.02}{0.00889} = \\ln(2.25) \\
 $$IV_{bin} = \\left(\\frac{20}{1000} - \\frac{80}{9000}\\right) WoE \\approx (0.01111)(0.8109) \\approx 0.00901$$
 WoE dương ⇒ bin rủi ro **cao hơn** trung bình. Ta sẽ kiểm chứng bằng code ở notebook 02.
 """),
-("md", """
-## 1.7. Bài kiểm tra phỏng vấn
-
-1. **Vì sao PIT quan trọng?** Dùng thông tin sau thời điểm cấp khoản (vd `MONTHS_BALANCE > 0`) là leakage → AUC đẹp giả tạo, sụp khi vận hành.
-2. **Vì sao dùng Mann–Whitney thay vì t-test?** TARGET nhị phân + nhiều biến lệch mạnh/outlier; MWU không giả định phân phối chuẩn.
-3. **KS nói gì?** Khoảng cách lớn nhất giữa CDF good và bad; thường dùng KS ≥ 0.3 là tín hiệu phân biệt tốt (rule of thumb).
-4. **Vì sao BH-FDR thay vì lọc từng p-value?** Kiểm định 150+ biến → nhiều dương tính giả; BH kiểm soát tỷ lệ phát hiện sai kỳ vọng.
-5. **Sentinel `DAYS_EMPLOYED=365243` xử lý sao?** Chuyển `NaN` + thêm cờ `DAYS_EMPLOYED_SPECIAL_FLAG` (giữ thông tin "nghỉ hưu/không rõ").
-"""),
 ]
 
 # ---------------------------------------------------------------------------------------------
@@ -396,15 +387,6 @@ top["vif"] = top["feature"].map(vif.set_index("feature")["vif"]).round(2)
 display(top.round(4))
 print("Bị loại do |r|>0.9 (tham khảo):", selection.correlation_filter(Xtr, threshold=0.9)[:10], "...")
 """),
-("md", """
-## 2.5. Bài kiểm tra phỏng vấn
-
-1. **Vì sao IV luôn ≥ 0?** Với mỗi bin, $(p_b - q_b)$ và $\\ln(p_b/q_b)$ cùng dấu (p, q là tỷ trọng bad/good), nên tổng không âm.
-2. **Vì sao chọn WoE thay vì raw feature trong scorecard?** WoE biến quan hệ phi tuyến thành tuyến tính theo log-odds; mỗi bin có điểm số rõ ràng, dễ giải thích, xử lý missing như một bin.
-3. **Rủi ro của optimal binning?** Overfit ranh giới trên mẫu nhỏ → luôn fit trên train, kiểm tra trên validation, giới hạn số bin, ràng buộc đơn điệu, `min_bin_share`.
-4. **IV > 0.5 có tốt không?** Không hẳn — thường là dấu hiệu biến "ăn" target hoặc phân phối quá mịn/overfit; kiểm tra stability (PSI) giữa train/val.
-5. **Vì sao cần cả L1/MI bên cạnh IV?** IV đánh giá từng biến với binning; MI đo phụ thuộc từng biến, L1 ước lượng đồng thời nhiều hệ số; VIF xử lý đa cộng tuyến; BH-FDR xử lý so sánh bội.
-"""),
 ]
 
 # ---------------------------------------------------------------------------------------------
@@ -521,14 +503,6 @@ plt.show()
 **Cách đọc:** nếu bước thêm một bảng có $\\Delta AUC \\approx 0$ (hoặc âm nhẹ), bảng đó có thể không đáng
 chi phí tính toán/độ phức tạp trên dữ liệu này — đặc biệt với logreg tuyến tính khi thêm nhiều cột tổng hợp nhiễu.
 Lưu ý: ablation ở đây chạy 1 lần, không CV → chỉ là chẩn đoán, không phải kiểm định ý nghĩa thống kê.
-
-## 3.4. Bài kiểm tra phỏng vấn
-
-1. **Vì sao tách test trước khi tách validation?** Test phải hoàn toàn "chưa từng bị nhìn"; tách trước tránh mọi rò rỉ quota.
-2. **Có được chọn biến trên toàn bộ dữ liệu rồi mới split không?** Không — selection kiểu đó làm AUC test lạc quan; mọi fit (imputer, scaler, binner, WoE, selection) chỉ trên train.
-3. **Ablation có phải causal không?** Không — nó đo đóng góp dự báo trong điều kiện huấn luyện cố định, không nói bảng nào "quan trọng nhân quả".
-4. **Stratified split cần thiết vì sao?** Dữ liệu mất cân bằng (~8% bad thật); stratify giữ tỷ lệ bad tương đương ở 3 tập và fold.
-5. **Nếu bước thêm bảng làm AUC giảm?** Nhiều đặc trưng nhiễu/tương quan tăng phương sai (với logreg) hoặc overfit nếu mẫu nhỏ; xem xét feature selection, regularization, hoặc bỏ bảng.
 """),
 ]
 
@@ -676,16 +650,6 @@ best = optimal_threshold(yva, p_val, cost)
 print("Threshold tối ưu (validation):", {k: round(v, 4) if isinstance(v, float) else v for k, v in best.items()})
 display(strategy_table(yva, p_val, cost).round(4).iloc[::4])
 """),
-("md", """
-## 4.4. Bài kiểm tra phỏng vấn
-
-1. **Vì sao cần calibration nếu đã có ROC-AUC cao?** AUC chỉ đo thứ hạng (ranking); PD dùng cho ECL/pricing cần mức xác suất đúng (Brier, ECE, calibration slope ≈ 1, intercept ≈ 0).
-2. **Dùng tập nào để hiệu chỉnh?** Thí nghiệm này dùng validation. Pipeline huấn luyện chính tách riêng 20% tập train để hiệu chỉnh và giữ validation cho việc chọn mô hình và ngưỡng.
-3. **PDO là gì?** Points to Double the Odds: số điểm cần tăng để odds good:bad nhân đôi; $\\text{Factor} = PDO/\\ln 2$.
-4. **Base points trong scorecard tính sao?** $\\text{Offset} - \\text{Factor}\\cdot\\beta_0$; cộng điểm từng bin $(-\\text{Factor}\\cdot\\beta_j WoE_{jb})$ cho tổng điểm.
-5. **Vì sao dùng `alpha=1/C` trong code?** sklearn 1.10 deprecate tham số `C` của LogisticRegression; `alpha=1/C` tương đương về regularization.
-6. **Reason codes nên dùng gì?** Với scorecard: điểm mất so với bin tốt nhất (dễ giải thích cho khách hàng); với mô hình cây: SHAP (notebook 06). Luôn lưu ý lý do mô hình ≠ nguyên nhân nhân quả.
-"""),
 ]
 
 # ---------------------------------------------------------------------------------------------
@@ -792,14 +756,6 @@ pd.DataFrame(mon["psi_bands"]).sort_values("csi", ascending=False).head(8)
 ("md", """
 `monitor` chỉ chạy **backtest/vintage** khi dữ liệu có cột thời gian (`APP_MONTH`, chỉ có ở bản synthetic).
 Với dữ liệu Home Credit thật (không có ngày nộp đơn), phần này trả về `available=False` kèm lý do.
-
-## 5.4. Bài kiểm tra phỏng vấn
-
-1. **DeLong khác bootstrap thế nào?** DeLong cho p-value giải tích (nhanh, giả định tiệm cận) dựa trên covariance của AUC; bootstrap không tham số, linh hoạt cho mọi metric nhưng tốn thời gian và phụ thuộc seed.
-2. **Vì sao cần paired test?** So sánh AUC trên cùng test set → sai số tương quan; paired test (DeLong/paired bootstrap) chính xác hơn so sánh 2 CI rời.
-3. **PSI > 0.25 nghĩa là gì?** Phân phối điểm thay đổi đáng kể → điều tra nguyên nhân (data drift, thay đổi chính sách, kinh tế vĩ mô) trước khi dùng mô hình.
-4. **Champion chọn trên validation hay test?** Validation; test chỉ xác nhận. Chọn trên test = overfit test.
-5. **Stress test ở đây làm gì?** Nhân odds PD (hoặc tăng LGD trong risk report) theo kịch bản, xem ECL/bad rate tăng ra sao; không phải mô hình vĩ mô thật.
 """),
 ]
 
@@ -969,21 +925,11 @@ loaded, meta = reg.load("lightgbm_demo")
 print("Đã nạp lại:", type(loaded).__name__, "| champion:", reg.champion()["name"], reg.champion()["version"])
 print("Audit log tail:", reg.audit_log()[-2:])
 print("\\n—— Model Card (trích) ——\\n")
-print(model_card(reg.champion(), intended_use="Học tập/demo notebook", limitations=[
-    "Chỉ là demo trên dữ liệu synthetic nhỏ; không dùng ra quyết định tín dụng.",
+print(model_card(reg.champion(), intended_use="Phân tích rủi ro tín dụng bán lẻ và mô phỏng ECL (dữ liệu tổng hợp)", limitations=[
+    "Chạy trên dữ liệu synthetic nhỏ để minh họa pipeline; không dùng ra quyết định tín dụng.",
     "PD duy nhất ước lượng từ dữ liệu; LGD/CCF/EAD/EIR/staging là giả định.",
     "SHAP không phải nhân quả; fairness chỉ kiểm tra được giới tính và tuổi.",
 ])[:900])
-"""),
-("md", """
-## 6.5. Bài kiểm tra phỏng vấn
-
-1. **SHAP khác permutation importance thế nào?** SHAP phân rã từng dự báo (cộng tính, nhất quán theo lý thuyết Shapley); permutation importance đo mức giảm metric khi xáo trộn một biến toàn cục, tốn kém hơn và có thể bị đánh lừa bởi biến tương quan.
-2. **Vì sao SHAP ≠ nhân quả?** Mô hình học tương quan; SHAP chỉ phân rã dự báo của mô hình, không can thiệp (intervention) như causal effect.
-3. **Vì sao LGD/EAD không ước lượng được ở đây?** Home Credit không có dữ liệu thu hồi, dư nợ tại thời điểm vỡ nợ, hay lịch sử SICR → các tham số này là giả định, phải tách bạch với PD.
-4. **DI ratio < 0.80 có nghĩa mô hình vi phạm pháp luật?** Không — đây chỉ là chẩn đoán/rule of thumb để điều tra; kết luận phân biệt đối xử cần phân tích pháp lý, dữ liệu đầy đủ thuộc tính bảo vệ và ngữ cảnh.
-5. **Vì sao `ecl_12m` chiết khấu với $(1+EIR)^{-0.5}$?** Tổn thất tín dụng kỳ vọng phát sinh rải đều trong năm, xấp xỉ xảy ra ở giữa kỳ (6 tháng); chiết khấu đưa về giá trị hiện tại.
-6. **Risk weight SA vs IRB khác gì?** SA dùng trọng số theo hạng tài sản (ở đây giả định theo grade A–F), IRB dùng công thức nội bộ Basel (correlation $R$, hàm phân phối chuẩn $\\Phi$, $\\Phi^{-1}(0.999)$) trên PD, LGD ước lượng. Cả hai ở đây chỉ minh họa, không phải tính toán tuân thủ.
 """),
 ]
 

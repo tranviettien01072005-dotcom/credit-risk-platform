@@ -83,6 +83,6 @@ SPECIAL_DAYS_COLUMNS: dict[str, tuple[str, ...]] = {
                            "DAYS_TERMINATION"),
 }
 
-# Educational/sentinel values that are technically valid but need a business check.
+# Domain sentinel values that are syntactically valid but require cleaning before modelling.
 SENTINEL_GENDER = "XNA"
 BUREAU_BALANCE_STATUSES = ("0", "1", "2", "3", "4", "5", "C", "X")

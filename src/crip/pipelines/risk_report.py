@@ -1,6 +1,6 @@
 """Risk-engine portfolio report: estimated PD from the champion + explicitly assumed LGD/EAD/staging.
 
-Everything except PD is an assumption (labelled `assumption_based`); this is a simulation for learning,
+Everything except PD is an assumption (labelled `assumption_based`); this is an assumption-based simulation,
 not an IFRS 9 or Basel regulatory calculation.
 """
 from __future__ import annotations

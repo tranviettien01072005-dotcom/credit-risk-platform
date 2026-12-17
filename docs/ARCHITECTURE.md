@@ -44,7 +44,7 @@ Tài liệu mô tả cách Credit Risk Intelligence Platform (CRIP) tổ chức 
 | Champion selection | Xếp theo `val_roc_auc`, tie-break `val_expected_profit`; test metrics chỉ báo cáo |
 | Cột synthetic-only | `APP_MONTH` chỉ dùng cho minh họa vintage/OOT, không làm feature |
 | Audit dữ liệu | Kiểm tra trùng ID train-test, target, sentinel, $\mathrm{MONTHS\_BALANCE} > 0$ |
-| Chống leakage từ upstream | Không dùng `default_flag`/`default_count`/`bureau_risk_*` sinh từ target (F-03 trong audit upstream) |
+| Kiểm soát đặc trưng bureau | Aggregate chỉ sử dụng lịch sử hành vi bureau có sẵn (dư nợ, quá hạn, trạng thái tháng); tuyệt đối không tạo biến từ nhãn `TARGET` |
 
 ## 4. Chia dữ liệu (split)
 
@@ -70,7 +70,7 @@ Tài liệu mô tả cách Credit Risk Intelligence Platform (CRIP) tổ chức 
 - $\mathrm{IV}_b=(B_b/B-G_b/G)\,\mathrm{WoE}_b$; $\mathrm{IV} = \sum_b \mathrm{IV}_b$.
 - WoE dương nghĩa là bin có tỷ trọng bad cao hơn tỷ trọng good (rủi ro cao hơn).
 - `WoEEncoder` mặc định binner `optimal`, `max_bins=8`, `min_share=0.05`, `smoothing=0.5`; unseen bin → `0.0`.
-- Lưu ý: quy ước này là **risk-positive**, khác một số tài liệu dùng dấu ngược (upstream F-06).
+- Lưu ý: quy ước này là **risk-positive** (WoE dương = rủi ro cao hơn trung bình), khác với một số tài liệu dùng quy ước đảo dấu ($\ln(G_b/B_b)$).
 
 ### 5.3 Scorecard
 - $F=\mathrm{PDO}/\ln 2$; $O=S_0-F\ln o_0$; mặc định Base 600, BaseOdds 50, PDO 20.
