@@ -1,0 +1,38 @@
+﻿.eda .card-head{align-items:center}
+.eda select,.eda button{font-size:13px}
+.eda .card-actions{max-width:100%}
+.eda-tools,.eda-key,.eda-detail,.eda-help,.eda-toggle,.seg{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.eda-tools{border-top:1px solid var(--line);padding:16px 0}
+.seg{background:#eff3f7;border-radius:9px;padding:4px;gap:4px}
+.seg button{background:none;border:none;color:#475971;padding:7px 12px;font-weight:600}
+.seg button[aria-pressed=true]{background:white;color:#08766d;box-shadow:0 1px 4px #1e344320}
+.eda-toggle{margin-left:auto;gap:6px}
+.eda-key{font-size:13px;color:#52677d;gap:18px;margin:4px 0 16px}
+.eda-key span:before{content:"";display:inline-block;background:#118e85;width:10px;height:10px;border-radius:3px;margin-right:7px}
+.eda-key span+span:before,.eda-bars span.warm{background:#e99549}
+.eda-key b{margin-left:auto;font-weight:500}
+.eda-scroll{overflow-x:auto;padding:34px 0 64px;scrollbar-width:thin}
+.eda-bars{display:flex;height:185px;background:repeating-linear-gradient(to top,#e8edf3 0 1px,transparent 1px 25%);border-bottom:1px solid #bacad8}
+.eda-bars button{flex:1;position:relative;display:flex;justify-content:center;align-items:end;padding:0;background:transparent;border:none;gap:4px;color:#1a3548;border-radius:6px 6px 0 0}
+.eda-bars button[aria-pressed=true]{background:#0e887910}
+.eda-bars span{display:block;position:relative;background:#118e85;width:54%;max-width:62px;border-radius:6px 6px 0 0;min-height:1px}
+.eda-bars span:not(:only-of-type){width:36%}
+.eda-bars b{position:absolute;bottom:calc(100% + 6px);white-space:nowrap;left:50%;transform:translateX(-50%);font-size:13px}
+.eda-bars small{position:absolute;top:calc(100% + 9px);font-size:12px;color:#52677d;line-height:1.65;white-space:nowrap}
+.eda-detail{background:#eff8f7;border-radius:9px;padding:12px 16px;gap:8px 22px;color:#325965}
+.eda-detail strong{margin-left:auto;color:#09695f}
+.eda-help{flex-wrap:nowrap;color:var(--sub);margin:14px 0 0;font-size:13px;gap:8px}
+.eda-help svg{flex-shrink:0}
+.eda-row{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin:16px 0;font-weight:500}
+.eda-row small{color:var(--sub);font-weight:400}
+.eda-row div{grid-column:1/-1;background:#ecf1f6;border-radius:8px}
+.eda-row i{display:block;background:#118e85;height:7px;border-radius:8px}
+.eda-row.missing i{background:#688ad6}
+@media(max-width:650px){
+.eda-key{gap:8px;font-size:12px}
+.eda-key b,.eda-detail strong{margin-left:0}
+.seg button{padding:7px;font-size:12px}
+.eda-bars{height:145px}
+.eda-scroll:after{content:"Vuốt ngang để xem thêm nhóm";position:sticky;left:0;top:0;color:#64748b;font-size:11px;display:block;transform:translateY(50px)}
+.eda .card-actions,.eda .card-actions select{width:100%}
+}

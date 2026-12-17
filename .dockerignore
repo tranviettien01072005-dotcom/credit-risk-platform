@@ -1,0 +1,15 @@
+# Only send inputs consumed by Dockerfile.
+**
+!pyproject.toml
+!README.md
+!src/
+!src/**
+!docs/
+!docs/**
+!dashboard/
+!dashboard/**
+dashboard/node_modules/
+dashboard/dist/
+**/__pycache__/
+**/*.pyc
+**/.env*

@@ -1,0 +1,59 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install package
+        run: pip install -e ".[dev]"
+      - name: Run test suite
+        run: pytest -q
+      - name: Pipeline smoke run (synthetic, small config)
+        env:
+          CRIP_SYNTHETIC_ROWS: "900"
+          CRIP_SYNTHETIC_TEST_ROWS: "250"
+          CRIP_N_SPLITS: "3"
+          CRIP_OPTUNA_TRIALS: "1"
+          CRIP_OPTUNA_TIMEOUT: "5"
+        run: |
+          python -m crip audit
+          python -m crip train --models dummy,logreg,woe_logreg,tree --no-tune
+          python -m crip analyze --shap-sample 80
+          python -m crip monitor
+          python -m crip status
+          python -m crip train --models logreg --trials 1 --calibration sigmoid
+
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - name: Build dashboard
+        working-directory: dashboard
+        run: |
+          npm ci
+          npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t crip:test .
+      - run: docker run --rm -e CRIP_SYNTHETIC_ROWS=900 -e CRIP_SYNTHETIC_TEST_ROWS=200 crip:test python -m crip train --models logreg,lightgbm --no-tune

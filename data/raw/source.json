@@ -1,0 +1,56 @@
+{
+  "source": "https://www.kaggle.com/datasets/megancrenshaw/home-credit-default-risk",
+  "competition": "https://www.kaggle.com/competitions/home-credit-default-risk",
+  "files": {
+    "HomeCredit_columns_description.csv": {
+      "rows": 219,
+      "columns": 5,
+      "crc32": "170bd4f5"
+    },
+    "POS_CASH_balance.csv": {
+      "rows": 10001358,
+      "columns": 8,
+      "crc32": "f98d9c37"
+    },
+    "bureau.csv": {
+      "rows": 1716428,
+      "columns": 17,
+      "crc32": "8c620f57"
+    },
+    "bureau_balance.csv": {
+      "rows": 27299925,
+      "columns": 3,
+      "crc32": "5b0f0f5c"
+    },
+    "credit_card_balance.csv": {
+      "rows": 3840312,
+      "columns": 23,
+      "crc32": "c8cb85dc"
+    },
+    "application_test.csv": {
+      "rows": 48744,
+      "columns": 121,
+      "crc32": "f59dc305"
+    },
+    "application_train.csv": {
+      "rows": 307511,
+      "columns": 122,
+      "crc32": "edd0b71a"
+    },
+    "sample_submission.csv": {
+      "rows": 48744,
+      "columns": 2,
+      "crc32": "bdeed738"
+    },
+    "installments_payments.csv": {
+      "rows": 13605401,
+      "columns": 8,
+      "crc32": "81eddfa6"
+    },
+    "previous_application.csv": {
+      "rows": 1670214,
+      "columns": 37,
+      "crc32": "f5b0da6b"
+    }
+  }
+}
